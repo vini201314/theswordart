@@ -1,0 +1,22 @@
+{
+  "name": "eternal-online",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MMORPG de navegador medieval com Three.js, Node.js, Socket.IO e SQLite",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "check": "node --check server/index.js && node --check server/data.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.0"
+  }
+}

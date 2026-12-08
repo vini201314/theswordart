@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Eternal Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
+</head>
+<body>
+
+<!-- ===== TELA INICIAL ===== -->
+<div id="title">
+  <div class="clouds"><i></i><i></i><i></i></div>
+  <svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#070b18"/><stop offset=".45" stop-color="#1a2547"/>
+        <stop offset=".75" stop-color="#6a4a62"/><stop offset="1" stop-color="#d98b4a"/>
+      </linearGradient>
+      <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4668"/><stop offset="1" stop-color="#1c2540"/></linearGradient>
+      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232d4a"/><stop offset="1" stop-color="#111830"/></linearGradient>
+      <radialGradient id="moon"><stop offset="0" stop-color="#fff6dc"/><stop offset=".6" stop-color="#e8dcc0"/><stop offset="1" stop-color="#e8dcc0" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <circle cx="1190" cy="210" r="150" fill="url(#moon)" opacity=".5"/>
+    <circle cx="1190" cy="210" r="62" fill="#f3ead2"/>
+    <circle cx="1170" cy="195" r="10" fill="#d8cdb0"/><circle cx="1212" cy="228" r="14" fill="#d8cdb0"/>
+    <path d="M0 620 L180 470 L300 560 L470 400 L640 560 L760 500 L980 610 L1150 470 L1320 570 L1470 440 L1600 540 V900 H0Z" fill="url(#m1)"/>
+    <path d="M0 700 L130 600 L260 680 L420 560 L600 690 L800 620 L1000 700 L1200 590 L1400 690 L1600 610 V900 H0Z" fill="url(#m2)"/>
+    <g id="castle" fill="#0b1124">
+      <path d="M520 760 V470 H560 V430 L580 400 L600 430 V470 H640 V540 H700 V400 H690 L730 330 L770 400 H760 V540 H830 V300 H815 L860 210 L905 300 H890 V540 H960 V400 H950 L990 330 L1030 400 H1020 V540 H1080 V470 H1120 V430 L1140 400 L1160 430 V470 H1200 V760Z"/>
+      <rect x="500" y="740" width="720" height="40"/>
+      <g class="win" fill="#ffc766">
+        <rect x="578" y="500" width="9" height="18"/><rect x="852" y="360" width="10" height="22"/><rect x="852" y="430" width="10" height="22"/>
+        <rect x="722" y="450" width="8" height="16"/><rect x="982" y="450" width="8" height="16"/><rect x="1136" y="500" width="9" height="18"/>
+        <rect x="770" y="600" width="9" height="18"/><rect x="940" y="600" width="9" height="18"/><rect x="856" y="260" width="8" height="16"/>
+      </g>
+      <path d="M859 210 V170 L895 182 L859 194" fill="#a8342f"/>
+    </g>
+    <path d="M0 790 Q200 760 420 790 T800 790 T1200 790 T1600 780 V900 H0Z" fill="#0a0f20"/>
+    <g fill="#070b17">
+      <path d="M0 900 V800 L60 760 L120 800 V830 H190 V780 L250 735 L310 780 V900Z"/>
+      <path d="M1290 900 V810 L1350 770 L1410 810 V780 H1470 V740 L1530 700 L1600 745 V900Z"/>
+    </g>
+    <g class="win" fill="#ffc766"><rect x="205" y="810" width="10" height="16"/><rect x="240" y="810" width="10" height="16"/><rect x="1480" y="780" width="10" height="16"/><rect x="1520" y="780" width="10" height="16"/></g>
+    <circle class="torch" cx="140" cy="800" r="90" fill="url(#glow)"/><circle class="torch t2" cx="1460" cy="770" r="90" fill="url(#glow)"/>
+  </svg>
+  <canvas id="embers"></canvas>
+
+  <main class="menu">
+    <h1>Eternal<br>Online</h1>
+    <svg class="blade" viewBox="0 0 320 20" aria-hidden="true"><path d="M0 10 H132 L142 4 H178 L188 10 H320 L188 11 L178 16 H142 L132 11Z" fill="currentColor"/><rect x="152" y="0" width="16" height="20" rx="3" fill="currentColor"/></svg>
+    <p class="tag">Um reino compartilhado por todos que entram nele.</p>
+    <div class="create">
+      <label for="nick">Nome do herói</label>
+      <input id="nick" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Escolha um nome">
+      <div id="swatches" role="radiogroup" aria-label="Cor da túnica"></div>
+      <p id="saved" class="hint" hidden></p>
+    </div>
+    <p id="err" class="err" role="alert"></p>
+    <div class="btns">
+      <button id="play" class="primary">INICIAR AVENTURA</button>
+      <button id="open-settings">CONFIGURAÇÕES</button>
+      <button id="open-about">SOBRE</button>
+    </div>
+  </main>
+</div>
+
+<canvas id="game"></canvas>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden">
+  <div id="plate">
+    <div class="lv" id="lv">1</div>
+    <div class="info">
+      <div id="pname"></div>
+      <div class="bar hp"><i id="hpb"></i><span id="hpt"></span></div>
+      <div class="bar en"><i id="enb"></i><span id="ent"></span></div>
+      <div class="bar xp"><i id="xpb"></i></div>
+    </div>
+  </div>
+  <div id="topright">
+    <canvas id="mini" width="320" height="320"></canvas>
+    <div id="zone"></div>
+    <div id="icons">
+      <button data-panel="inv" title="Inventário (I)">🎒</button>
+      <button data-panel="quests" title="Missões (J)">📜</button>
+      <button id="btn-settings" title="Configurações">⚙️</button>
+    </div>
+  </div>
+  <div id="tracker"></div>
+  <div id="chat">
+    <div id="tabs"><button class="on" data-s="g">Global</button><button data-s="l">Próximo</button></div>
+    <div id="log"></div>
+    <input id="chatin" maxlength="140" autocomplete="off" placeholder="Enter para conversar">
+  </div>
+  <div id="hotbar"></div>
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="tbtns">
+      <button id="t-atk">⚔️</button><button id="t-jump">⤒</button><button id="t-block">🛡️</button><button id="t-use">E</button>
+      <div class="ts"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button></div>
+    </div>
+  </div>
+  <div id="death" class="hidden"><p>Você foi derrotado</p><span>Voltando à praça...</span></div>
+</div>
+
+<!-- ===== JANELAS ===== -->
+<section id="inv" class="win hidden"><header><h2>Inventário</h2><button class="x">✕</button></header><div class="body"></div></section>
+<section id="quests" class="win hidden"><header><h2>Missões</h2><button class="x">✕</button></header><div class="body"></div></section>
+<section id="dialog" class="win hidden"><header><h2></h2><button class="x">✕</button></header><div class="body"></div></section>
+
+<section id="settings" class="win modal hidden">
+  <header><h2>Configurações</h2><button class="x">✕</button></header>
+  <div class="body">
+    <label class="row"><span>Música ambiente</span><input type="checkbox" id="set-music"></label>
+    <label class="row"><span>Volume</span><input type="range" id="set-vol" min="0" max="100"></label>
+    <label class="row"><span>Sombras</span><input type="checkbox" id="set-shadow"></label>
+    <label class="row"><span>Qualidade gráfica</span>
+      <select id="set-q"><option value="1">Alta</option><option value="0.75">Média</option><option value="0.5">Baixa</option></select></label>
+    <p class="hint">Controles: WASD mover, Shift correr, Espaço pular, clique esquerdo atacar, botão direito arrastar para girar a câmera, F defender, 1 a 3 habilidades, 4 e 5 poções, E interagir, I inventário, J missões, Enter chat.</p>
+  </div>
+</section>
+
+<section id="about" class="win modal hidden">
+  <header><h2>Sobre</h2><button class="x">✕</button></header>
+  <div class="body">
+    <p><b>Eternal Online</b> é um MMORPG de navegador em desenvolvimento. Todos os jogadores compartilham o mesmo mundo, em tempo real, num servidor persistente.</p>
+    <p>Seu personagem é salvo automaticamente. Volte quando quiser com o mesmo navegador e continue de onde parou.</p>
+    <p class="hint">Mundo, nomes, personagens e arte são originais. Feito com Three.js, Node.js, Socket.IO e SQLite.</p>
+  </div>
+</section>
+
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
