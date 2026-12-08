@@ -1,20 +1,20 @@
 # Eternal Online
 
-MMORPG de navegador em desenvolvimento, construído com Three.js, Node.js, Express, Socket.IO e SQLite. Mantém a implementação original de mundo, personagens, NPCs, combate, missões, inventário e interface.
+MMORPG de navegador em desenvolvimento, construído com Three.js, Node.js, Express, Socket.IO e MySQL gerenciado. Mantém a implementação original de mundo, personagens, NPCs, combate, missões, inventário e interface.
 
 ## Requisitos
 
-- Node.js 18 ou superior
-- npm
+- Node.js 22 ou superior
+- npm 10.9.9
 
 ## Executar localmente
 
 ```sh
-npm install
-npm start
+npm ci
+npm run dev
 ```
 
-Acesse <http://localhost:3000>. O SQLite cria o banco `data/eternal.db` na primeira execução; mantenha essa pasta em armazenamento persistente no ambiente de hospedagem. Configure `PORT` conforme o provedor.
+Configure `DATABASE_URL` com uma URL MySQL compatível. A aplicação cria a tabela `chars` na primeira execução; configure `PORT` conforme o ambiente. O endpoint `/healthz` consulta o banco.
 
 ## Estrutura
 
@@ -25,4 +25,4 @@ Acesse <http://localhost:3000>. O SQLite cria o banco `data/eternal.db` na prime
 
 ## Hospedagem
 
-O processo Node precisa permanecer ativo e permitir WebSocket/Socket.IO. A implantação em hospedagem exclusivamente estática não executa o servidor. Use armazenamento persistente para `data/eternal.db` e configure TLS/proxy para suportar upgrades WebSocket.
+O container serve cliente e Socket.IO pelo mesmo processo Node. Personagens são persistidos no MySQL. O estado da simulação e as conexões ficam em memória no processo. A hospedagem escolhida é Autoscale sem Reserved; jogadores podem cair em instâncias diferentes e perder a continuidade do mundo ou da conexão.

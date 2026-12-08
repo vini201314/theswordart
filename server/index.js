@@ -1,10 +1,9 @@
 'use strict';
 const path = require('path');
-const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
-const Database = require('better-sqlite3');
+const db = require('./db');
 const D = require('./data');
 
 const PORT = process.env.PORT || 3000;
@@ -12,17 +11,12 @@ const ROOT = path.join(__dirname, '..');
 const app = express();
 app.use('/vendor/three', express.static(path.join(ROOT, 'node_modules', 'three')));
 app.use(express.static(path.join(ROOT, 'public')));
+app.get('/healthz', async (_req, res) => {
+  try { await db.ping(); res.status(200).json({ ok: true }); }
+  catch (_error) { res.status(503).json({ ok: false }); }
+});
 const server = http.createServer(app);
 const io = new Server(server, { transports: ['websocket', 'polling'] });
-
-// ---------- Banco de dados ----------
-fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
-const db = new Database(path.join(ROOT, 'data', 'eternal.db'));
-db.pragma('journal_mode = WAL');
-db.exec('CREATE TABLE IF NOT EXISTS chars (token TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE, data TEXT NOT NULL, updated INTEGER)');
-const qLoad = db.prepare('SELECT data FROM chars WHERE token = ?');
-const qName = db.prepare('SELECT 1 FROM chars WHERE name = ?');
-const qSave = db.prepare('INSERT INTO chars (token, name, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET data = excluded.data, updated = excluded.updated');
 
 // ---------- Utilidades ----------
 const players = new Map();
@@ -53,7 +47,12 @@ const toast = (p, t) => p.s.emit('toast', t);
 function save(p) {
   const d = { name: p.name, col: p.col, lvl: p.lvl, xp: p.xp, coins: p.coins, inv: p.inv, equip: p.equip, wup: p.wup, quests: p.quests, x: p.x, z: p.z, hp: p.hp };
   if (inDungeon(p)) { d.x = D.PORTALS.out.to.x; d.z = D.PORTALS.out.to.z; }
-  qSave.run(p.token, p.name, JSON.stringify(d), now());
+  const previous = p.saveQueue || Promise.resolve();
+  p.saveQueue = previous.catch(() => {}).then(() => db.saveCharacter(p.token, p.name, d, now())).catch(error => {
+    console.error(`Falha ao salvar personagem ${p.name}:`, error.message);
+    return false;
+  });
+  return p.saveQueue;
 }
 function newChar(name, col) {
   return { name, col: (col >= 0 && col < 6) ? col : 0, lvl: 1, xp: 0, coins: 50, inv: { potion_hp: 3, sword_basic: 1 },
@@ -193,8 +192,8 @@ function tick() {
     m: monsters.map(m => ({ i: m.i, t: m.type, x: r2(m.x), z: r2(m.z), r: r2(m.ry), h: Math.ceil(m.hp), mh: m.mh, a: m.a, d: m.dead ? 1 : 0 })),
   });
 }
-setInterval(tick, DT * 1000);
-setInterval(() => { for (const p of players.values()) save(p); }, 30000);
+const tickTimer = setInterval(tick, DT * 1000);
+const saveTimer = setInterval(() => { for (const p of players.values()) save(p); }, 30000);
 
 // ---------- Conexões ----------
 const cleanName = n => {
@@ -205,33 +204,53 @@ const cleanName = n => {
 io.on('connection', socket => {
   const P = () => players.get(socket.id);
 
-  socket.on('join', d => {
-    if (players.has(socket.id)) return;
+  socket.on('join', async d => {
+    if (players.has(socket.id) || socket.data.joining) return;
+    socket.data.joining = true;
     d = d || {};
     const token = String(d.token || '');
     if (!/^[\w-]{8,64}$/.test(token)) return socket.emit('err', 'Identificador inválido.');
-    for (const o of [...players.values()]) {
-      if (o.token === token) { o.s.emit('err', 'Sua conta entrou em outra aba.'); save(o); players.delete(o.sid); io.emit('leave', o.sid); o.s.disconnect(true); }
+    try {
+      for (const o of [...players.values()]) {
+        if (o.token === token) {
+          o.s.emit('err', 'Sua conta entrou em outra aba.');
+          await save(o);
+          players.delete(o.sid);
+          io.emit('leave', o.sid);
+          o.s.disconnect(true);
+        }
+      }
+      let c = await db.loadCharacter(token);
+      if (!c) {
+        const name = cleanName(d.name);
+        if (!name) return socket.emit('err', 'Nome inválido: use de 3 a 16 letras ou números.');
+        if (await db.nameExists(name)) return socket.emit('err', 'Esse nome já está em uso.');
+        c = newChar(name, Number(d.col));
+        try { await db.insertCharacter(token, name, c, now()); }
+        catch (error) {
+          if (error.code === 'ER_DUP_ENTRY') {
+            const existing = await db.loadCharacter(token);
+            if (existing) c = existing;
+            else return socket.emit('err', 'Esse nome já está em uso.');
+          } else throw error;
+        }
+      }
+      c.inv = c.inv || {}; c.equip = c.equip || { weapon: 'sword_basic', armor: null }; c.wup = c.wup || {}; c.quests = c.quests || {};
+      const p = Object.assign(c, { sid: socket.id, s: socket, token, y: 0, ry: 0, a: 'idle', blocking: false, dead: false, deadAt: 0,
+        lastHit: 0, lastAtk: 0, atkReady: 0, combo: 0, cd: {}, lastMove: now(), lastChat: 0, lastSend: now() });
+      if (!socket.connected) return;
+      const statsNow = stats(p);
+      p.hp = Math.min(statsNow.maxhp, Math.max(1, c.hp || statsNow.maxhp)); p.en = statsNow.maxen;
+      players.set(socket.id, p);
+      socket.emit('init', { id: socket.id, me: selfData(p), x: p.x, z: p.z, items: D.ITEMS, shop: D.SHOP, quests: D.QUESTS, npcs: D.NPCS,
+        buildings: D.BUILDINGS, walls: D.WALLS, towers: D.TOWERS, castle: D.CASTLE, portals: D.PORTALS, monsterTypes: D.MONSTERS });
+      io.emit('chat', { n: '', t: `${p.name} entrou no mundo.`, s: 'sys' });
+    } catch (error) {
+      console.error('Falha ao entrar no mundo:', error);
+      socket.emit('err', 'Não foi possível carregar seu personagem. Tente novamente.');
+    } finally {
+      socket.data.joining = false;
     }
-    const row = qLoad.get(token);
-    let c;
-    if (row) c = JSON.parse(row.data);
-    else {
-      const name = cleanName(d.name);
-      if (!name) return socket.emit('err', 'Nome inválido: use de 3 a 16 letras ou números.');
-      if (qName.get(name)) return socket.emit('err', 'Esse nome já está em uso.');
-      c = newChar(name, Number(d.col));
-      qSave.run(token, name, JSON.stringify(c), now());
-    }
-    c.inv = c.inv || {}; c.equip = c.equip || { weapon: 'sword_basic', armor: null }; c.wup = c.wup || {}; c.quests = c.quests || {};
-    const p = Object.assign(c, { sid: socket.id, s: socket, token, y: 0, ry: 0, a: 'idle', blocking: false, dead: false, deadAt: 0,
-      lastHit: 0, lastAtk: 0, atkReady: 0, combo: 0, cd: {}, lastMove: now(), lastChat: 0, lastSend: now() });
-    const s = stats(p);
-    p.hp = Math.min(s.maxhp, Math.max(1, c.hp || s.maxhp)); p.en = s.maxen;
-    players.set(socket.id, p);
-    socket.emit('init', { id: socket.id, me: selfData(p), x: p.x, z: p.z, items: D.ITEMS, shop: D.SHOP, quests: D.QUESTS, npcs: D.NPCS,
-      buildings: D.BUILDINGS, walls: D.WALLS, towers: D.TOWERS, castle: D.CASTLE, portals: D.PORTALS, monsterTypes: D.MONSTERS });
-    io.emit('chat', { n: '', t: `${p.name} entrou no mundo.`, s: 'sys' });
   });
 
   socket.on('move', m => {
@@ -361,14 +380,33 @@ io.on('connection', socket => {
     else for (const o of players.values()) if (dist(o, p) < 30) o.s.emit('chat', msg);
   });
 
-  socket.on('disconnect', () => {
+  socket.on('disconnect', async () => {
     const p = P(); if (!p) return;
-    save(p); players.delete(socket.id);
+    players.delete(socket.id);
+    await save(p);
     io.emit('leave', socket.id);
     io.emit('chat', { n: '', t: `${p.name} saiu do mundo.`, s: 'sys' });
   });
 });
 
-function shutdown() { for (const p of players.values()) save(p); db.close(); process.exit(0); }
-process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
-server.listen(PORT, () => console.log(`Eternal Online rodando em http://localhost:${PORT}`));
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  clearInterval(tickTimer);
+  clearInterval(saveTimer);
+  for (const p of players.values()) save(p);
+  await Promise.all([...players.values()].map(p => p.saveQueue));
+  io.close();
+  await db.close();
+  process.exit(0);
+}
+process.on('SIGINT', () => { void shutdown().catch(error => console.error('Falha no encerramento:', error)); });
+process.on('SIGTERM', () => { void shutdown().catch(error => console.error('Falha no encerramento:', error)); });
+
+db.initializeDatabase().then(() => {
+  server.listen(Number(PORT), '0.0.0.0', () => console.log(`Eternal Online rodando na porta ${PORT}`));
+}).catch(error => {
+  console.error('Falha ao inicializar MySQL:', error);
+  process.exitCode = 1;
+});

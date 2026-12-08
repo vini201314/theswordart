@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Eternal Online</title>
+  <desc id="desc">Wordmark Eternal Online com lâmina dourada em fundo azul-noite.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#1c2840"/><stop offset="1" stop-color="#0b1020"/></linearGradient>
+    <linearGradient id="gold"><stop stop-color="#ffd27a"/><stop offset="1" stop-color="#e6b04a"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="48" fill="url(#bg)"/>
+  <path d="M64 160h144l20-18h36l20 18h164l-164 8-20 18h-36l-20-18z" fill="url(#gold)"/>
+  <rect x="244" y="138" width="24" height="52" rx="5" fill="url(#gold)"/>
+  <text x="256" y="280" text-anchor="middle" fill="#f2e5c5" font-family="Cinzel Decorative,serif" font-size="40" font-weight="700" letter-spacing="5">ETERNAL</text>
+  <text x="256" y="340" text-anchor="middle" fill="#e6b04a" font-family="Cinzel Decorative,serif" font-size="34" font-weight="700" letter-spacing="9">ONLINE</text>
+  <path d="M110 375h292" stroke="#e6b04a" stroke-opacity=".5"/>
+</svg>
